@@ -80,6 +80,7 @@ const copy = {
   friends: ["Amigos", "Friends", "好友", "Amigos", "フレンド"],
   cancel: ["Cancelar", "Cancel", "取消", "Cancelar", "キャンセル"],
   email: ["Correo electrónico", "Email", "電子郵件", "E-mail", "メールアドレス"],
+  accountOrEmail: ["Usuario o correo", "Player handle or email", "帳號名稱或電子郵件", "ID do jogador ou e-mail", "プレイヤーIDまたはメール"],
   code: ["Código de verificación", "Verification code", "驗證碼", "Código de verificação", "確認コード"],
   send: ["Enviar código", "Send code", "寄送驗證碼", "Enviar código", "コードを送信"],
   signIn: ["Entrar", "Sign in", "登入", "Entrar", "ログイン"],
@@ -181,6 +182,18 @@ export function watchLocalProfile(listener) {
 }
 
 const metadata = "revision,updated_at";
+const accountEmailSuffix = "@players.invalid";
+// Supabase Auth only accepts an email identity. A player handle is mapped to a
+// reserved, non-deliverable address so confirmation can stay disabled and no
+// real mailbox is needed.
+function accountEmail(value) {
+  const text = String(value ?? "").trim();
+  return /^[a-z0-9_]{3,20}$/i.test(text) ? text.toLowerCase() + accountEmailSuffix : text;
+}
+function displayAccount(value) {
+  const text = String(value ?? "");
+  return text.endsWith(accountEmailSuffix) ? text.slice(0, -accountEmailSuffix.length) : text;
+}
 const configUrl = new URL("./cloud-save-config.json", import.meta.url);
 
 async function loadConfig() {
@@ -399,7 +412,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   }
 
   function accountName() {
-    return config.delegated ? playerId || "RO · " + user.id.slice(0, 8) : user.email;
+    return config.delegated ? playerId || "RO · " + user.id.slice(0, 8) : displayAccount(user.email);
   }
 
   function renderProfileName() {
@@ -699,7 +712,11 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   }
 
   function emailField(form) {
-    const input = field(form, "email", {type: "email", autocomplete: "username"});
+    const input = field(form, "email", {
+      type: "text", inputmode: "email", autocomplete: "username",
+      pattern: "([^@]+@[^@]+\\.[^@]+|[A-Za-z0-9_]{3,20})",
+      title: label("accountOrEmail"),
+    });
     input.value = address;
     if (accountView === "register" || accountView === "resetPassword") {
       const hint = document.createElement("div");
@@ -856,7 +873,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   function renderLogin() {
     if (accountView === "password") {
       const form = formFor("cloud-save-login", data => run(() =>
-        loginWithPassword(data.get("email").trim(), data.get("password"), data.has("rememberAccount")), "passwordLoginError"));
+        loginWithPassword(accountEmail(data.get("email")), data.get("password"), data.has("rememberAccount")), "passwordLoginError"));
       emailField(form);
       field(form, "password", {type: "password", autocomplete: "current-password"});
       loginOptions(form);
@@ -873,8 +890,8 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     }
     const verifyPassword = accountView === "verifyPassword";
     const resetPassword = accountView === "resetPassword";
-    if (verifying) paragraph(registering ? "registerSent" : "sent", {email: pendingEmail});
-    else if (verifyPassword || resetPassword && address) paragraph("checkEmail", {email: verifyPassword ? user.email : address});
+    if (verifying) paragraph(registering ? "registerSent" : "sent", {email: displayAccount(pendingEmail)});
+    else if (verifyPassword || resetPassword && address) paragraph("checkEmail", {email: displayAccount(verifyPassword ? user.email : address)});
     if (typeof config.emailSender === "string" && config.emailSender) paragraph("sender", {sender: config.emailSender});
     if (verifying) {
       let subject = config.emailSubject;
@@ -945,7 +962,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     username.type = "email";
     username.autocomplete = "username";
     username.name = "email";
-    username.value = recovery?.email ?? user.email;
+    username.value = displayAccount(recovery?.email ?? user.email);
     username.hidden = true;
     form.append(username);
     newPasswordFields(form);
@@ -1297,7 +1314,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     const {session} = check(await client.auth.signInWithPassword({email, password}));
     if (!session?.user) throw new Error("Missing session");
     if (guestMode) return;
-    if (remember) rememberEmail(session.user.email ?? email);
+    if (remember) rememberEmail(displayAccount(session.user.email ?? email));
     setUser(session.user);
     address = "";
     await onSignedIn();
@@ -1308,8 +1325,8 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     clearTabDrafts();
     if (dialog.open) showAccountView("password");
     else selectSplashTab("login");
-    if (address.toLowerCase() !== email.toLowerCase()) rememberAccount = false;
-    address = email;
+    if (address.toLowerCase() !== displayAccount(email).toLowerCase()) rememberAccount = false;
+    address = displayAccount(email);
     pendingEmail = undefined;
     result("alreadyRegistered", true);
   }
@@ -1319,7 +1336,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     const verifyPassword = accountView === "verifyPassword";
     const resetting = accountView === "resetPassword";
     if (!registering && !verifyPassword && !resetting) return;
-    const email = (pendingEmail ?? (verifyPassword ? user.email : address)).trim();
+    const email = accountEmail(pendingEmail ?? (verifyPassword ? user.email : address)).trim();
     const generation = accountGeneration;
     const owner = user?.id;
     const flow = activeFlow;
@@ -1374,6 +1391,9 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       if (guestMode) return;
       setUser(data.session.user);
       address = "";
+      // A handle-based registration becomes the player's permanent ID.
+      const handle = displayAccount(email);
+      if (/^[a-z0-9_]{3,20}$/i.test(handle)) await savePlayerId(handle).catch(() => {});
       await onSignedIn();
       finishSplashSignIn(generation);
       return;
@@ -1435,6 +1455,10 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     setUser(next);
     pendingEmail = undefined;
     address = "";
+    if (type === "signup") {
+      const handle = displayAccount(credentials.email);
+      if (/^[a-z0-9_]{3,20}$/i.test(handle)) await savePlayerId(handle).catch(() => {});
+    }
     passwordProof = {owner: next.id, expiresAt: Date.now() + passwordProofMs};
     accountView = accountPanel() && accountGeneration === generation
       && verifiedView === "verifyPassword" ? "setPassword" : "account";
@@ -1456,13 +1480,13 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
         disposeRecovery(pending);
         draft.recovery = undefined;
         draft.accountView = "password";
-        draft.address = pending.email;
+        draft.address = displayAccount(pending.email);
         draft.fields.clear();
         draft.notice = {key: "passwordReset"};
         return;
       }
       if (pending !== recovery) return;
-      address = pending.email;
+      address = displayAccount(pending.email);
       showAccountView("password");
       result("passwordReset");
       return;

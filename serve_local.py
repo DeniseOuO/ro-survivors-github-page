@@ -27,7 +27,7 @@ HEALTH_PATH = "/__offline__/health"
 SERVER_ID = ("ro-survivors-offline-v1:" + sha256(str(GAME_ROOT).encode("utf-8")).hexdigest()).encode("ascii")
 CSP = (
     "default-src 'self'; "
-    "connect-src 'self' data: https://supabase.xaidating.com wss://supabase.xaidating.com; "
+    "connect-src 'self' data: https://noxdbnsfmbpeldedtsjn.supabase.co wss://noxdbnsfmbpeldedtsjn.supabase.co; "
     "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; "
     "style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data: blob:; "

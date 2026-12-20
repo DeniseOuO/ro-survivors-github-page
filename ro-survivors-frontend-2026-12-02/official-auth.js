@@ -4,6 +4,16 @@ import {serveGame} from "./official-game-access.js";
 import {createOfficialInbox} from "./official-inbox.js";
 import {createClient} from "./vendor/supabase-client.js";
 
+const accountEmailSuffix = "@players.invalid";
+function accountEmail(value) {
+  const text = String(value ?? "").trim();
+  return /^[a-z0-9_]{3,20}$/i.test(text) ? text.toLowerCase() + accountEmailSuffix : text;
+}
+function displayAccount(value) {
+  const text = String(value ?? "");
+  return text.endsWith(accountEmailSuffix) ? text.slice(0, -accountEmailSuffix.length) : text;
+}
+
 const [mode, state, frameIndex] = location.hash.slice(1).split("/");
 const byId = id => document.getElementById(id);
 const main = document.querySelector("main");
@@ -153,7 +163,7 @@ function review(port, {site, canRemember}) {
     try {
       client ??= await officialClient(false);
       const {data, error} = await client.auth.signInWithPassword({
-        email:form.elements.email.value.trim(), password:form.elements.password.value,
+        email:accountEmail(form.elements.email.value), password:form.elements.password.value,
       });
       if (error || !data.session) {
         status.textContent = error?.status === 429
@@ -164,7 +174,7 @@ function review(port, {site, canRemember}) {
       session = data.session;
       risk.checked = false;
       allow.disabled = true;
-      byId("account").textContent = session.user.email;
+      byId("account").textContent = displayAccount(session.user.email);
       form.hidden = true;
       byId("title").textContent = text("允許分站使用遊戲帳號？", "Allow this site to use your game account?");
       byId("consent").hidden = false;

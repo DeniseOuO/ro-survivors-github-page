@@ -62,7 +62,7 @@ try {
   });
   await context.routeWebSocket("**/*", ws => {
     if (!ws.url().includes("/realtime/")) { ws.onMessage(()=>{}); return; }
-    assert.ok(ws.url().startsWith("wss://supabase.xaidating.com/realtime/"));
+    assert.ok(ws.url().startsWith("wss://noxdbnsfmbpeldedtsjn.supabase.co/realtime/"));
     ws.onMessage(raw => {
       // Public movement and chat use binary broadcasts, not account RPCs.
       if (typeof raw !== "string") return;
