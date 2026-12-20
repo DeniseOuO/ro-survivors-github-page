@@ -80,6 +80,7 @@ const copy = {
   friends: ["Amigos", "Friends", "好友", "Amigos", "フレンド"],
   cancel: ["Cancelar", "Cancel", "取消", "Cancelar", "キャンセル"],
   email: ["Correo electrónico", "Email", "電子郵件", "E-mail", "メールアドレス"],
+  accountName: ["Usuario", "Player handle", "帳號名稱", "ID do jogador", "プレイヤーID"],
   accountOrEmail: ["Usuario o correo", "Player handle or email", "帳號名稱或電子郵件", "ID do jogador ou e-mail", "プレイヤーIDまたはメール"],
   code: ["Código de verificación", "Verification code", "驗證碼", "Código de verificação", "確認コード"],
   send: ["Enviar código", "Send code", "寄送驗證碼", "Enviar código", "コードを送信"],
@@ -697,10 +698,10 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     return form;
   }
 
-  function field(form, key, attributes = {}) {
+  function field(form, key, attributes = {}, labelKey = key) {
     const labelElement = document.createElement("label");
     const input = document.createElement("input");
-    labelElement.textContent = label(key);
+    labelElement.textContent = label(labelKey);
     input.name = key;
     input.required = true;
     input.disabled = busy;
@@ -716,7 +717,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       type: "text", inputmode: "email", autocomplete: "username",
       pattern: "([^@]+@[^@]+\\.[^@]+|[A-Za-z0-9_]{3,20})",
       title: label("accountOrEmail"),
-    });
+    }, "accountName");
     input.value = address;
     if (accountView === "register" || accountView === "resetPassword") {
       const hint = document.createElement("div");
