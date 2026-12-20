@@ -14,7 +14,6 @@
   "signupEmailSubject": "RO Survivors 註冊驗證碼",
   "resetEmailRedirectTo": "https://deniseouo.github.io/ro-survivors-github-page/",
   "resetEmailSubject": "RO Survivors 重設密碼驗證碼",
-  "turnstileSiteKey": "0x4AAAAAAGyf6_GvdrO9XvE1",
   "friendsEnabled": true,
   "townFriendsEnabled": true,
   "guildsEnabled": true,
