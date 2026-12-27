@@ -11131,8 +11131,9 @@ function notifyCloudCheckpoint(duringRun = false) {
   }
 }
 function checkpointImportantRun(game) {
-  if (game.isSkillTest) return;
-  if (checkpointQueued || !document.body.classList.contains("cloud-player")) return;
+  // Guests need the same immediate local loot checkpoint. Only signed-in
+  // players notify cloud sync, with its existing upload budget.
+  if (checkpointQueued || game.isSkillTest || !isStandaloneGame()) return;
   checkpointQueued = true;
   // Finish applying all rewards in this tick before taking a resumable snapshot.
   queueMicrotask(() => {
