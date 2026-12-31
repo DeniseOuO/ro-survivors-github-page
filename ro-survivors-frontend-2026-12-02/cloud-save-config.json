@@ -20,5 +20,5 @@
   "saveProtection": true,
   "confirmedImports": true,
   "liveHandoff": true,
-  "accountDeletion": true
+  "accountDeletion": false
 }
