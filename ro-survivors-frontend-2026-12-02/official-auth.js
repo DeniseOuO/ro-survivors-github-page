@@ -7,7 +7,18 @@ import {createOfficialInbox} from "./official-inbox.js";
 import {pageLanguage, text} from "./official-text.js";
 import {createClient} from "./vendor/supabase-client.js";
 
+const accountEmailSuffix = "@players.invalid";
+function accountEmail(value) {
+  const text = String(value ?? "").trim();
+  return /^[a-z0-9_]{3,20}$/i.test(text) ? text.toLowerCase() + accountEmailSuffix : text;
+}
+function displayAccount(value) {
+  const text = String(value ?? "");
+  return text.endsWith(accountEmailSuffix) ? text.slice(0, -accountEmailSuffix.length) : text;
+}
+
 const [mode, state, frameIndex, siteMode] = location.hash.slice(1).split("/");
+
 const byId = id => document.getElementById(id);
 const main = document.querySelector("main");
 const section = document.querySelector("section");
@@ -68,7 +79,7 @@ async function officialClient(refresh, saved, config) {
     if (response.status !== 429 || new URL(url).pathname !== "/auth/v1/otp" ||
         response.headers.get("x-sb-error-code") !== "mail_challenge_required") return response;
     const body = JSON.parse(options.body);
-    body.gotrue_meta_security.extra_captcha_token = await proof(turnstileSiteKey, "confirm_otp");
+    if (turnstileSiteKey) body.gotrue_meta_security.extra_captcha_token = await proof(turnstileSiteKey, "confirm_otp");
     return send({...options, body:JSON.stringify(body)}, 21000);
   }
   return createClient(officialAPI, publishableKey, {
@@ -406,14 +417,16 @@ function review(port, {site, canRemember, finish, legacy}, byCode = false) {
         const address = email.value.trim();
         email.readOnly = true;
         let captchaToken;
-        try {
-          captchaToken = await proof(config.turnstileSiteKey, "otp");
-        } catch {
-          status.textContent = text("安全驗證未完成，請重試或用瀏覽器開啟分站。", "Security check failed. Retry or open the site in your browser.");
-          return;
+        if (config.turnstileSiteKey) {
+          try {
+            captchaToken = await proof(config.turnstileSiteKey, "otp");
+          } catch {
+            status.textContent = text("安全驗證未完成，請重試或用瀏覽器開啟分站。", "Security check failed. Retry or open the site in your browser.");
+            return;
+          }
         }
         const {error} = await client.auth.signInWithOtp({
-          email:address, options:{shouldCreateUser:false, emailRedirectTo:config.emailRedirectTo, captchaToken},
+          email:accountEmail(address), options:{shouldCreateUser:false, emailRedirectTo:config.emailRedirectTo, captchaToken},
         });
         if (error) {
           status.textContent = error.status === 429
@@ -427,7 +440,7 @@ function review(port, {site, canRemember, finish, legacy}, byCode = false) {
       }
       const {data, error} = byCode
         ? await client.auth.verifyOtp({type:"email", email:sentTo, token:code.value.trim()})
-        : await client.auth.signInWithPassword({email:email.value.trim(), password:form.elements.password.value});
+        : await client.auth.signInWithPassword({email:accountEmail(email.value.trim()), password:form.elements.password.value});
       if (error || !data.session) {
         status.textContent = error?.status === 429
           ? text("登入次數過多，請稍後再試。", "Too many attempts. Try again later.")
@@ -438,7 +451,7 @@ function review(port, {site, canRemember, finish, legacy}, byCode = false) {
       session = data.session;
       risk.checked = false;
       allow.disabled = true;
-      byId("account").textContent = session.user.email;
+      byId("account").textContent = displayAccount(session.user.email);
       form.hidden = true;
       if (finish) byId("pair-hint").hidden = true;
       if (legacy && await bagOverLimit(client)) {
