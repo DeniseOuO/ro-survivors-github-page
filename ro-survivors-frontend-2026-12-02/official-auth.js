@@ -18,7 +18,6 @@ function displayAccount(value) {
 }
 
 const [mode, state, frameIndex, siteMode] = location.hash.slice(1).split("/");
-
 const byId = id => document.getElementById(id);
 const main = document.querySelector("main");
 const section = document.querySelector("section");
@@ -89,14 +88,14 @@ async function officialClient(refresh, saved, config) {
   });
 }
 
-async function connectGame(site, client, user, remembered) {
+async function connectGame(site, client, user, remembered, legacy) {
   const owner = user.id;
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(site + "/" + owner));
   const id = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
   if (remembered && !remembered.active()) throw new Error("Session changed");
   const game = new MessageChannel();
   const detach = serveGame(game.port1, client, owner, {
-    remembered, createInbox:options => createOfficialInbox({...options, client}),
+    remembered, legacy, createInbox:options => createOfficialInbox({...options, client}),
   });
   remembered?.watch(detach);
   client.auth.onAuthStateChange((event, session) => {
@@ -118,14 +117,14 @@ async function bagOverLimit(client) {
   } catch { return false; }
 }
 
-async function accept(site, sessions, {tokens, remember, bagNoticeSeen}) {
+async function accept(site, sessions, {tokens, remember, bagNoticeSeen}, legacy) {
   const saved = remember === true && sessions.available() ? sessions.create() : null;
   const client = await officialClient(true, saved);
   const {data, error} = await client.auth.setSession(tokens);
   if (error || !data.user || data.user.is_anonymous) throw new Error("Login failed");
   sessions.forgetPrevious();
   const remembered = saved?.activate(bagNoticeSeen === true) ? saved : null;
-  await connectGame(site, client, data.user, remembered);
+  await connectGame(site, client, data.user, remembered, legacy);
 }
 
 // A reload uses the previously approved site's own session. The parent can
@@ -150,7 +149,7 @@ async function restore(site, approval, legacy) {
       client.auth.stopAutoRefresh();
       return missing();
     }
-    await connectGame(site, client, data.user, saved);
+    await connectGame(site, client, data.user, saved, legacy);
   } catch {
     // A transient failure must not erase a valid session.
     parent.postMessage({type:"unavailable", state}, site);
@@ -199,7 +198,7 @@ function startReview(site, legacy, popup) {
       return parent.postMessage({type:"cancelled", state}, site);
     }
     try {
-      await accept(site, sessions, data);
+      await accept(site, sessions, data, legacy);
       if (!popup) {
         form.reset();
         byId("account").textContent = "";
@@ -281,7 +280,7 @@ async function pairFromGame(site, legacy) {
         stop();
         byId("cancel").disabled = true;
         status.textContent = text("正在登入…", "Signing in…");
-        await accept(site, sessions, result.session);
+        await accept(site, sessions, result.session, legacy);
         main.remove();
         document.body.classList.remove("email-login");
         return;
